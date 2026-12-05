@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>5ma Markdown</title>
+  
+  <!-- PWA Meta -->
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="description" content="A modern, pure JavaScript client-side Markdown editor with PDF export, Mermaid diagrams, UTF-8 Emojis, and PWA capabilities.">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eep2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Marked (Markdown Parser) -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <!-- Highlight.js for Code Highlighting -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" id="hljs-light">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" id="hljs-dark" disabled>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+  <!-- Mermaid.js for Diagrams -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+  <!-- html2pdf.js for Client-Side PDF Generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <!-- Web Fonts: Inter & Hack Monospace -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/hack-font@3/build/web/hack.css">
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    textarea, #editor, code, kbd, samp {
+      font-family: 'Hack', monospace !important;
+    }
+
+    /* GitHub Markdown Style Customization */
+    .markdown-body {
+      color: inherit;
+    }
+    .markdown-body h1 { font-size: 2em; font-weight: 700; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.3em; margin-top: 1.5em; margin-bottom: 0.8em; }
+    .dark .markdown-body h1 { border-color: #374151; }
+    .markdown-body h2 { font-size: 1.5em; font-weight: 600; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.3em; margin-top: 1.4em; margin-bottom: 0.6em; }
+    .dark .markdown-body h2 { border-color: #374151; }
+    .markdown-body h3 { font-size: 1.25em; font-weight: 600; margin-top: 1.2em; margin-bottom: 0.5em; }
+    .markdown-body p { margin-bottom: 1em; line-height: 1.7; }
+    .markdown-body ul { list-style-type: disc; padding-left: 1.5em; margin-bottom: 1em; }
+    .markdown-body ol { list-style-type: decimal; padding-left: 1.5em; margin-bottom: 1em; }
+    .markdown-body li { margin-bottom: 0.25em; }
+    .markdown-body blockquote { border-left: 4px solid #6366f1; padding-left: 1rem; color: #4b5563; font-style: italic; margin-bottom: 1em; }
+    .dark .markdown-body blockquote { color: #9ca3af; }
+    .markdown-body table { width: 100%; border-collapse: collapse; margin-bottom: 1em; }
+    .markdown-body th, .markdown-body td { border: 1px solid #e5e7eb; padding: 0.5rem 0.75rem; text-align: left; }
+    .dark .markdown-body th, .dark .markdown-body td { border-color: #374151; }
+    .markdown-body th { background-color: #f9fafb; font-weight: 600; }
+    .dark .markdown-body th { background-color: #1f2937; }
+    .markdown-body code:not(pre code) { background-color: rgba(99, 102, 241, 0.1); color: #4f46e5; padding: 0.2rem 0.4rem; border-radius: 0.25rem; font-size: 0.875em; }
+    .dark .markdown-body code:not(pre code) { background-color: rgba(99, 102, 241, 0.2); color: #818cf8; }
+    .markdown-body pre { background-color: #1e293b; color: #f8fafc; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin-bottom: 1em; }
+    .markdown-body img { max-width: 100%; border-radius: 0.375rem; }
+    .markdown-body hr { border: 0; border-top: 1px solid #e5e7eb; margin: 2em 0; }
+    .dark .markdown-body hr { border-color: #374151; }
+    .markdown-body a { color: #4f46e5; text-decoration: underline; }
+    .dark .markdown-body a { color: #818cf8; }
+
+    /* Mermaid container styling */
+    .mermaid-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: 1.5rem 0;
+      background: rgba(0,0,0,0.02);
+      padding: 1rem;
+      border-radius: 0.5rem;
+      overflow-x: auto;
+    }
+    .dark .mermaid-container {
+      background: rgba(255,255,255,0.02);
+    }
+    .mermaid-diagram-img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+      cursor: context-menu;
+    }
+
+    /* Explicit Print & PDF High-Contrast Override */
+    .pdf-export-active {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      padding: 2.5rem !important;
+      width: 800px !important;
+    }
+    .pdf-export-active h1, 
+    .pdf-export-active h2, 
+    .pdf-export-active h3, 
+    .pdf-export-active h4, 
+    .pdf-export-active strong {
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    .pdf-export-active p, 
+    .pdf-export-active li, 
+    .pdf-export-active td {
+      color: #1e293b !important;
+    }
+    .pdf-export-active th {
+      background-color: #f1f5f9 !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    .pdf-export-active td {
+      border-color: #e2e8f0 !important;
+    }
+    .pdf-export-active blockquote {
+      border-left-color: #4f46e5 !important;
+      color: #334155 !important;
+      background-color: #f8fafc !important;
+    }
+    .pdf-export-active code:not(pre code) {
+      background-color: #f1f5f9 !important;
+      color: #4338ca !important;
+    }
+    .pdf-export-active pre {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+    }
+    .pdf-export-active a {
+      color: #2563eb !important;
+    }
+    .pdf-export-active .mermaid-container {
+      background: transparent !important;
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #475569;
+    }
+
+    /* --- Markdown syntax highlighting overlay in the editor --- */
+    /* A highlighted <pre> sits behind a transparent <textarea>. Both share
+       identical metrics so the caret stays aligned with the highlighted text. */
+    #editor-stack {
+      position: relative;
+    }
+    #editor, #editor-backdrop, #editor-highlighted {
+      box-sizing: border-box;
+      margin: 0;
+      border: 0;
+      font-family: 'Hack', monospace;
+      font-size: 0.875rem;
+      line-height: 1.625;
+      font-variant-ligatures: none;
+      tab-size: 4;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      word-break: break-word;
+    }
+    #editor, #editor-backdrop {
+      padding: 1rem;
+    }
+    #editor-backdrop {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: transparent;
+    }
+    /* Neutralize the highlight.js theme base styles inside the backdrop */
+    #editor-highlighted.hljs {
+      display: block;
+      padding: 0;
+      overflow: visible;
+      background: transparent;
+      color: inherit;
+    }
+    /* The github highlight.js themes do not style markdown link tokens */
+    #editor-highlighted .hljs-link {
+      color: #032f62;
+      text-decoration: underline;
+    }
+    .dark #editor-highlighted .hljs-link {
+      color: #79c0ff;
+    }
+    #editor {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      color: transparent;
+      caret-color: #6366f1;
+      resize: none;
+      outline: none;
+      scrollbar-width: none; /* Firefox: a scrollbar gutter would break alignment */
+      z-index: 10;
+    }
+    .dark #editor {
+      caret-color: #818cf8;
+    }
+    #editor::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+      display: none; /* Chrome, Safari, Edge */
+    }
+    #editor::placeholder {
+      color: #94a3b8;
+      opacity: 1;
+    }
+    #editor::selection {
+      background: rgba(99, 102, 241, 0.3);
+    }
+    /* 16px prevents iOS Safari from zooming the page when the editor gets focus */
+    @media (max-width: 640px) {
+      #editor, #editor-backdrop, #editor-highlighted {
+        font-size: 1rem;
+      }
+    }
+  </style>
+</head>
+<body class="h-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-200 flex flex-col overflow-hidden">
+
+  <!-- Header -->
+  <header class="min-h-[3.5rem] border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+        5
+      </div>
+      <div class="flex flex-col min-w-0">
+        <input id="doc-title" type="text" value="Untitled Document" class="font-semibold text-sm bg-transparent border-b border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 focus:outline-none px-1 py-0.5 transition-colors w-36 sm:w-48 truncate" />
+        <span class="text-[10px] text-slate-400 px-1" id="save-status">Saved locally</span>
+      </div>
+    </div>
+
+    <!-- Central View Mode Controls (Responsive for Desktop & Mobile) -->
+    <div class="order-3 md:order-2 w-full md:w-auto flex items-center justify-center bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700">
+      <button id="btn-mode-split" onclick="setViewMode('split')" class="flex-1 md:flex-initial justify-center px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm">
+        <i data-lucide="columns" class="w-3.5 h-3.5"></i>
+        <span>Split</span>
+      </button>
+      <button id="btn-mode-edit" onclick="setViewMode('edit')" class="flex-1 md:flex-initial justify-center px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+        <span>Edit</span>
+      </button>
+      <button id="btn-mode-preview" onclick="setViewMode('preview')" class="flex-1 md:flex-initial justify-center px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+        <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+        <span>Preview</span>
+      </button>
+    </div>
+
+    <!-- Actions & Settings -->
+    <div class="order-2 md:order-3 flex items-center gap-1.5 sm:gap-2">
+      <!-- PWA Install Button (Hidden by default) -->
+      <button id="pwa-install-btn" class="hidden items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg transition-colors shadow-sm">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Install App</span>
+      </button>
+
+      <!-- Export PDF Button -->
+      <button onclick="exportToPDF()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors shadow-sm">
+        <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+        <span>PDF</span>
+      </button>
+
+      <div class="w-px h-5 bg-slate-200 dark:bg-slate-800 mx-0.5"></div>
+
+      <!-- Theme Toggle -->
+      <button onclick="toggleTheme()" class="p-2 rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <i id="theme-icon-sun" data-lucide="sun" class="w-4 h-4 hidden"></i>
+        <i id="theme-icon-moon" data-lucide="moon" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Formatting Toolbar (Wraps on small screens) -->
+  <div id="formatting-toolbar" class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 sm:px-4 py-1.5 flex flex-wrap items-center gap-x-1 gap-y-1.5 shrink-0 text-slate-600 dark:text-slate-400">
+    <button onclick="insertFormat('bold')" title="Bold" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors"><i data-lucide="bold" class="w-4 h-4"></i></button>
+    <button onclick="insertFormat('italic')" title="Italic" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors"><i data-lucide="italic" class="w-4 h-4"></i></button>
+    <button onclick="insertFormat('heading')" title="Heading" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors"><i data-lucide="heading" class="w-4 h-4"></i></button>
+    <div class="w-px h-4 bg-slate-300 dark:bg-slate-700 mx-0.5 sm:mx-1"></div>
+    <button onclick="insertFormat('ul')" title="Unordered List" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors"><i data-lucide="list" class="w-4 h-4"></i></button>
+    <button onclick="insertFormat('ol')" title="Ordered List" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors"><i data-lucide="list-ordered" class="w-4 h-4"></i></button>
+    <button onclick="insertFormat('quote')" title="Quote" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors"><i data-lucide="quote" class="w-4 h-4"></i></button>
+    <button onclick="insertFormat('code')" title="Code Block" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors"><i data-lucide="code" class="w-4 h-4"></i></button>
+    <button onclick="insertFormat('table')" title="Table" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors"><i data-lucide="table" class="w-4 h-4"></i></button>
+    <div class="w-px h-4 bg-slate-300 dark:bg-slate-700 mx-0.5 sm:mx-1"></div>
+    <button onclick="insertFormat('mermaid')" title="Mermaid Diagram" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 transition-colors">
+      <i data-lucide="workflow" class="w-4 h-4"></i>
+      <span class="hidden sm:inline">Diagram</span>
+    </button>
+    
+    <!-- Emoji Picker Toggle -->
+    <div class="relative">
+      <button id="emoji-picker-btn" onclick="toggleEmojiPicker(event)" title="Insert Emoji" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 rounded transition-colors">
+        <i data-lucide="smile" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Emoji Picker Popover -->
+      <div id="emoji-picker-popover" class="hidden fixed sm:absolute left-4 right-4 sm:left-0 sm:right-auto top-auto mt-2 sm:w-72 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 p-3 z-50">
+        <div class="flex items-center gap-2 mb-2">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400"></i>
+          <input id="emoji-search" type="text" placeholder="Search emojis..." oninput="filterEmojis()" class="w-full text-xs bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div id="emoji-categories" class="flex gap-1 overflow-x-auto pb-1 mb-2 text-xs border-b border-slate-100 dark:border-slate-700">
+          <button onclick="selectEmojiCategory('recent')" class="px-1.5 py-0.5 rounded text-slate-500 hover:text-indigo-600">🕒</button>
+          <button onclick="selectEmojiCategory('smileys')" class="px-1.5 py-0.5 rounded text-slate-500 hover:text-indigo-600">😀</button>
+          <button onclick="selectEmojiCategory('people')" class="px-1.5 py-0.5 rounded text-slate-500 hover:text-indigo-600">👍</button>
+          <button onclick="selectEmojiCategory('animals')" class="px-1.5 py-0.5 rounded text-slate-500 hover:text-indigo-600">🐶</button>
+          <button onclick="selectEmojiCategory('food')" class="px-1.5 py-0.5 rounded text-slate-500 hover:text-indigo-600">🍕</button>
+          <button onclick="selectEmojiCategory('symbols')" class="px-1.5 py-0.5 rounded text-slate-500 hover:text-indigo-600">⭐</button>
+        </div>
+        <div id="emoji-grid" class="grid grid-cols-6 gap-1 h-44 overflow-y-auto text-xl">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <div class="ml-auto flex items-center gap-2 sm:gap-3 text-xs text-slate-400 pr-1">
+      <span id="stat-words">0 words</span>
+      <span id="stat-chars">0 chars</span>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex overflow-hidden relative">
+    <!-- Editor Pane -->
+    <div id="pane-editor" class="w-1/2 h-full border-r border-slate-200 dark:border-slate-800 flex flex-col bg-white dark:bg-slate-950">
+      <div id="editor-stack" class="flex-1 min-h-0">
+        <!-- Syntax-highlighted backdrop mirroring the textarea content -->
+        <pre id="editor-backdrop" aria-hidden="true"><code id="editor-highlighted" class="hljs"></code></pre>
+        <!-- The real input; its text is transparent, only the caret is visible -->
+        <textarea id="editor" spellcheck="false" placeholder="Type your markdown here..."></textarea>
+      </div>
+    </div>
+
+    <!-- Preview Pane -->
+    <div id="pane-preview" class="w-1/2 h-full bg-slate-50 dark:bg-slate-900 overflow-y-auto p-4 sm:p-6">
+      <div id="preview" class="markdown-body max-w-3xl mx-auto"></div>
+    </div>
+  </main>
+
+  <!-- JavaScript Application Logic -->
+  <script>
+    // --- Initial State & Storage Keys ---
+    const STORAGE_KEY_CONTENT = '5ma_markdown_content';
+    const STORAGE_KEY_TITLE = '5ma_markdown_title';
+    const STORAGE_KEY_THEME = '5ma_markdown_theme';
+    const STORAGE_KEY_RECENT_EMOJIS = '5ma_recent_emojis';
+
+    const defaultContent = `# Welcome to 5ma Markdown 🚀
+
+A modern, fast, client-side Markdown editor with **Mermaid diagrams**, **UTF-8 Emojis**, and crisp **PDF exports**.
+
+---
+
+## 📊 Flowchart Example
+
+\`\`\`mermaid
+graph TD
+    A[Start Writing] --> B{Need Diagram?}
+    B -- Yes --> C[Add Mermaid Code]
+    B -- No --> D[Format Text]
+    C --> E[Export to PDF 📄]
+    D --> E
+\`\`\`
+
+## 📝 Features Overview
+
+* **Client-Side PDF Export**: High contrast, crisp rendering.
+* **Offline-Ready PWA**: Host on any web server and install locally.
+* **Diagraming Support**: Standard Mermaid syntax for charts, sequences, and state diagrams.
+* **Emoji Picker**: Insert UTF-8 emoticons natively 😊🎉💻.
+
+---
+
+### 💻 Code Highlight Example
+
+\`\`\`javascript
+function calculateTotal(items) {
+  return items.reduce((sum, item) => sum + item.price, 0);
+}
+\`\`\`
+
+> *"Simplicity is a prerequisite for reliability."* — Edsger W. Dijkstra
+`;
+
+    const EMOJI_DATABASE = {
+      smileys: ['😀','😃','😄','😁','😆','😅','😂','🤣','🥲','☺️','😊','😇','🙂','🙃','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','😎','🥸','🤩','🥳','😏','😒','😞','😔','😟','😕','🙁','☹️','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡','🤬','🤯','😳','🥵','🥶','😱'],
+      people: ['👋','🤚','🖐️','✋','🖖','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','🖕','👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏','✍️','💅','🤳','💪','🧠','👀','👅','👄'],
+      animals: ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🐦','🐤','🦆','🦅','🦉','🦇','🐺','🐗','🐴','🦄','🐝','🐛','🦋','🐌','🐞','🐜','🕷️','🐢','🐍','🦎','🐙','🦑','🦐','🦞','🦀','🐡','🐠','🐟','🐬','🐳','🐋','🦈','🐊','🐅','🐆','🦓','🐘','🦛','🦏','🐪','🐫','🦒','🦘','🐃','🐂','🐄','🐎','🐖','🐐','🐏','🐑','🐕','🐩','🐈','🐓','🦃','🦚','🦜','🦢','🦩','🕊️','🐇','🦝','🦨','🦡','🦦','🦥','🦔'],
+      food: ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🍆','🥑','🥦','🥬','🥒','🌶️','🌽','🥕','🧄','🧅','🥔','🍠','🥐','🥯','🍞','🥖','🥨','🧀','🥚','🍳','🧈','🥞','🧇','🥓','🥩','🍗','🍖','🌭','🍔','🍟','🍕','🥪','🥙','🧆','🌮','🌯','🥗','🥘','🥫','🍝','🍜','🍲','🍛','🍣','🍱','🥟','🦪','🍤','🍙','🍚','🍘','🍥','🥠','🥮','🍢','🍡','🍧','🍨','🍦','🥧','🧁','🍰','🎂','🍮','🍭','🍬','🍫','🍿','🍩','🍪','🥜','🍯'],
+      symbols: ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💯','💢','💥','💫','💦','💨','💬','💭','💤','⭐','🌟','✨','⚡','🔥','🌀','🌈','☀️','🌤️','⛅','☁️','🌧️','⛈️','❄️','☃️','💧','☔','⚡','🔔','🎵','🎶']
+    };
+
+    let editor, editorBackdrop, editorHighlighted, preview, docTitle, saveStatus;
+    let renderDebounceTimer = null;
+    let activeEmojiCategory = 'smileys';
+
+    // --- Core Setup & Lifecycle ---
+    window.addEventListener('DOMContentLoaded', () => {
+      editor = document.getElementById('editor');
+      editorBackdrop = document.getElementById('editor-backdrop');
+      editorHighlighted = document.getElementById('editor-highlighted');
+      preview = document.getElementById('preview');
+      docTitle = document.getElementById('doc-title');
+      saveStatus = document.getElementById('save-status');
+
+      // Initialize Lucide Icons
+      lucide.createIcons();
+
+      // Default to 'edit' mode on narrow smartphone screens for better usability
+      if (window.innerWidth < 768) {
+        setViewMode('edit');
+      }
+
+      // Configure Mermaid
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+        securityLevel: 'loose'
+      });
+
+      // Configure Marked Markdown Renderer
+      const renderer = new marked.Renderer();
+      
+      renderer.code = function(code, lang) {
+        const text = typeof code === 'object' && code !== null ? (code.text || '') : String(code || '');
+        const language = typeof code === 'object' && code !== null ? (code.lang || '') : (lang || '');
+        const cleanLang = language.trim().toLowerCase();
+
+        if (cleanLang === 'mermaid') {
+          const encodedText = encodeURIComponent(text);
+          return `<div class="mermaid-container"><div class="mermaid-block" data-code="${encodedText}">Loading Diagram...</div></div>`;
+        }
+
+        const validLanguage = hljs.getLanguage(cleanLang) ? cleanLang : 'plaintext';
+        const highlighted = hljs.highlight(text, { language: validLanguage }).value;
+        return `<pre><code class="hljs ${validLanguage}">${highlighted}</code></pre>`;
+      };
+
+      marked.setOptions({
+        renderer: renderer,
+        gfm: true,
+        breaks: true
+      });
+
+      // Load Saved State
+      const savedContent = localStorage.getItem(STORAGE_KEY_CONTENT);
+      editor.value = savedContent !== null ? savedContent : defaultContent;
+
+      const savedTitle = localStorage.getItem(STORAGE_KEY_TITLE);
+      if (savedTitle) docTitle.value = savedTitle;
+
+      // Theme Restoration
+      const savedTheme = localStorage.getItem(STORAGE_KEY_THEME);
+      if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        setTheme(true);
+      } else {
+        setTheme(false);
+      }
+
+      // Input Event Listeners
+      editor.addEventListener('input', () => {
+        updateHighlight();
+        triggerUpdate();
+        saveContent();
+      });
+
+      // Keep the highlighted backdrop scrolled in sync with the textarea
+      editor.addEventListener('scroll', syncEditorScroll);
+
+      docTitle.addEventListener('input', () => {
+        localStorage.setItem(STORAGE_KEY_TITLE, docTitle.value);
+        saveStatus.textContent = 'Saved locally';
+      });
+
+      // Populate Emoji Grid
+      renderEmojiGrid();
+
+      // Initial Markdown Render & Stats
+      updatePreview();
+      updateStats();
+      updateHighlight();
+      
+      // Close Emoji Picker on Outside Click
+      document.addEventListener('click', (e) => {
+        const popover = document.getElementById('emoji-picker-popover');
+        const btn = document.getElementById('emoji-picker-btn');
+        if (popover && !popover.contains(e.target) && !btn.contains(e.target)) {
+          popover.classList.add('hidden');
+        }
+      });
+
+      // Register Service Worker for PWA
+      registerServiceWorker();
+    });
+
+    // --- SVG to PNG Data URL Helper (Enables Right-Click Image Download) ---
+    function svgToPngDataUrl(svgString, scale = 2) {
+      return new Promise((resolve, reject) => {
+        const parser = new DOMParser();
+        const svgDoc = parser.parseFromString(svgString, 'image/svg+xml');
+        const svgEl = svgDoc.documentElement;
+
+        let width = parseFloat(svgEl.getAttribute('width'));
+        let height = parseFloat(svgEl.getAttribute('height'));
+        const viewBox = svgEl.getAttribute('viewBox');
+
+        if (viewBox) {
+          const parts = viewBox.split(/[\s,]+/).map(Number);
+          if (parts.length === 4 && (!width || !height)) {
+            width = parts[2];
+            height = parts[3];
+          }
+        }
+        width = width || 800;
+        height = height || 600;
+
+        svgEl.setAttribute('width', width);
+        svgEl.setAttribute('height', height);
+        svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+        const serializedSvg = new XMLSerializer().serializeToString(svgEl);
+        const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serializedSvg);
+
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.ceil(width * scale);
+            canvas.height = Math.ceil(height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (canvasErr) {
+            // Fallback to SVG data URL if canvas is tainted
+            resolve(svgDataUrl);
+          }
+        };
+        img.onerror = () => reject(new Error('Failed to load rendered SVG into image'));
+        img.src = svgDataUrl;
+      });
+    }
+
+    // --- Rendering Pipeline ---
+    function triggerUpdate() {
+      saveStatus.textContent = 'Editing...';
+      clearTimeout(renderDebounceTimer);
+      renderDebounceTimer = setTimeout(() => {
+        updatePreview();
+        updateStats();
+        saveStatus.textContent = 'Saved locally';
+      }, 150);
+    }
+
+    async function updatePreview() {
+      try {
+        const rawMarkdown = editor.value;
+        preview.innerHTML = marked.parse(rawMarkdown);
+
+        // Process Mermaid Diagrams safely and render as downloadable <img> elements
+        const mermaidNodes = preview.querySelectorAll('.mermaid-block');
+        for (let index = 0; index < mermaidNodes.length; index++) {
+          const node = mermaidNodes[index];
+          const code = decodeURIComponent(node.getAttribute('data-code') || '');
+          const id = `mermaid-render-${Date.now()}-${index}`;
+
+          try {
+            const { svg } = await mermaid.render(id, code);
+            const imgDataUrl = await svgToPngDataUrl(svg, 2);
+
+            const img = document.createElement('img');
+            img.src = imgDataUrl;
+            img.alt = `Mermaid Diagram ${index + 1}`;
+            img.title = 'Right-click to save diagram as image';
+            img.className = 'mermaid-diagram-img';
+
+            node.innerHTML = '';
+            node.appendChild(img);
+          } catch (diagramErr) {
+            console.warn('Mermaid syntax error ignored:', diagramErr);
+            node.innerHTML = `<div class="text-xs text-rose-500 bg-rose-500/10 p-2 rounded border border-rose-500/20 font-mono">Diagram Syntax Error</div>`;
+            const errorEl = document.getElementById(id);
+            if (errorEl) errorEl.remove();
+            const dErrorEl = document.getElementById(`d${id}`);
+            if (dErrorEl) dErrorEl.remove();
+          }
+        }
+      } catch (err) {
+        console.error('Markdown rendering error:', err);
+      }
+    }
+
+    function updateStats() {
+      const text = editor.value;
+      const chars = text.length;
+      const words = text.trim() === '' ? 0 : text.trim().split(/\s+/).length;
+      document.getElementById('stat-chars').textContent = `${chars} chars`;
+      document.getElementById('stat-words').textContent = `${words} words`;
+    }
+
+    function saveContent() {
+      localStorage.setItem(STORAGE_KEY_CONTENT, editor.value);
+    }
+
+    // --- Editor Syntax Highlighting ---
+    // The backdrop <pre><code> carries the highlighted source while the
+    // textarea on top only contributes the caret and the selection.
+    // Fenced code blocks are pulled out first and highlighted with their
+    // own language, so e.g. ```javascript blocks show real JS colors.
+    const CODE_FENCE_RE = /(^|\n)([ \t]*)(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)\n([ \t]*)\3[ \t]*(?=\n|$)/g;
+
+    function escapeHtml(text) {
+      return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function highlightFencedBlock(openIndent, fence, info, content, closeIndent) {
+      const lang = info.trim().split(/\s+/)[0].toLowerCase();
+      let body;
+      if (lang && hljs.getLanguage(lang)) {
+        try {
+          body = hljs.highlight(content, { language: lang, ignoreIllegals: true }).value;
+        } catch (err) {
+          body = escapeHtml(content);
+        }
+      } else {
+        body = escapeHtml(content);
+      }
+      const open = `<span class="hljs-code">${escapeHtml(openIndent + fence + info)}</span>`;
+      const close = `<span class="hljs-code">${escapeHtml(closeIndent + fence)}</span>`;
+      return `${open}\n${body}\n${close}`;
+    }
+
+    function highlightEditorSource(source) {
+      // Swap fenced code blocks for placeholders so the markdown pass cannot
+      // touch their contents, then splice the highlighted versions back in
+      const blocks = [];
+      const markedSource = source.replace(CODE_FENCE_RE, (match, lead, openIndent, fence, info, content, closeIndent) => {
+        blocks.push(highlightFencedBlock(openIndent, fence, info, content, closeIndent));
+        return `${lead}\uE000${blocks.length - 1}\uE000`;
+      });
+      let html = hljs.highlight(markedSource, { language: 'markdown', ignoreIllegals: true }).value;
+      blocks.forEach((blockHtml, index) => {
+        html = html.split(`\uE000${index}\uE000`).join(blockHtml);
+      });
+      return html;
+    }
+
+    function updateHighlight() {
+      if (!editorHighlighted) return;
+      // Trailing newline keeps the backdrop height in sync with the textarea
+      const source = editor.value + '\n';
+      try {
+        editorHighlighted.innerHTML = highlightEditorSource(source);
+      } catch (err) {
+        // Graceful fallback: plain, unhighlighted text
+        editorHighlighted.textContent = source;
+      }
+    }
+
+    function syncEditorScroll() {
+      if (!editorBackdrop) return;
+      editorBackdrop.scrollTop = editor.scrollTop;
+      editorBackdrop.scrollLeft = editor.scrollLeft;
+    }
+
+    // --- Format Actions ---
+    function insertFormat(type) {
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      const text = editor.value;
+      const selected = text.substring(start, end);
+
+      let replacement = '';
+      let cursorOffset = 0;
+
+      switch(type) {
+        case 'bold':
+          replacement = `**${selected || 'bold text'}**`;
+          cursorOffset = selected ? replacement.length : 2;
+          break;
+        case 'italic':
+          replacement = `*${selected || 'italic text'}*`;
+          cursorOffset = selected ? replacement.length : 1;
+          break;
+        case 'heading':
+          replacement = `\n## ${selected || 'Heading'}\n`;
+          cursorOffset = replacement.length;
+          break;
+        case 'ul':
+          replacement = `\n* ${selected || 'List item'}`;
+          cursorOffset = replacement.length;
+          break;
+        case 'ol':
+          replacement = `\n1. ${selected || 'List item'}`;
+          cursorOffset = replacement.length;
+          break;
+        case 'quote':
+          replacement = `\n> ${selected || 'Quote block'}\n`;
+          cursorOffset = replacement.length;
+          break;
+        case 'code':
+          replacement = selected.includes('\n') 
+            ? `\n\`\`\`javascript\n${selected || '// code block'}\n\`\`\`\n`
+            : `\`${selected || 'code'}\``;
+          cursorOffset = replacement.length;
+          break;
+        case 'table':
+          replacement = `\n| Header 1 | Header 2 |\n| --- | --- |\n| Cell 1 | Cell 2 |\n`;
+          cursorOffset = replacement.length;
+          break;
+        case 'mermaid':
+          replacement = `\n\`\`\`mermaid\ngraph TD\n    A[Start] --> B[Finish]\n\`\`\`\n`;
+          cursorOffset = replacement.length;
+          break;
+      }
+
+      editor.value = text.substring(0, start) + replacement + text.substring(end);
+      editor.focus();
+      editor.setSelectionRange(start + cursorOffset, start + cursorOffset);
+      updateHighlight();
+      triggerUpdate();
+    }
+
+    // --- Emoji Picker Logic ---
+    function toggleEmojiPicker(e) {
+      e.stopPropagation();
+      const popover = document.getElementById('emoji-picker-popover');
+      popover.classList.toggle('hidden');
+    }
+
+    function selectEmojiCategory(cat) {
+      activeEmojiCategory = cat;
+      renderEmojiGrid();
+    }
+
+    function renderEmojiGrid(filterQuery = '') {
+      const grid = document.getElementById('emoji-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      let emojisToDisplay = [];
+
+      if (filterQuery) {
+        const all = Object.values(EMOJI_DATABASE).flat();
+        emojisToDisplay = all.filter(e => e.includes(filterQuery));
+      } else if (activeEmojiCategory === 'recent') {
+        emojisToDisplay = JSON.parse(localStorage.getItem(STORAGE_KEY_RECENT_EMOJIS) || '[]');
+      } else {
+        emojisToDisplay = EMOJI_DATABASE[activeEmojiCategory] || [];
+      }
+
+      if (emojisToDisplay.length === 0) {
+        grid.innerHTML = '<div class="col-span-6 text-center text-xs text-slate-400 py-4">No emojis</div>';
+        return;
+      }
+
+      emojisToDisplay.forEach(emoji => {
+        const btn = document.createElement('button');
+        btn.className = 'hover:bg-slate-100 dark:hover:bg-slate-700 rounded p-1 transition-colors text-center cursor-pointer';
+        btn.textContent = emoji;
+        btn.onclick = () => insertEmoji(emoji);
+        grid.appendChild(btn);
+      });
+    }
+
+    function filterEmojis() {
+      const query = document.getElementById('emoji-search').value.trim();
+      renderEmojiGrid(query);
+    }
+
+    function insertEmoji(emoji) {
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      const text = editor.value;
+
+      editor.value = text.substring(0, start) + emoji + text.substring(end);
+      editor.focus();
+      editor.setSelectionRange(start + emoji.length, start + emoji.length);
+      
+      let recent = JSON.parse(localStorage.getItem(STORAGE_KEY_RECENT_EMOJIS) || '[]');
+      recent = [emoji, ...recent.filter(e => e !== emoji)].slice(0, 24);
+      localStorage.setItem(STORAGE_KEY_RECENT_EMOJIS, JSON.stringify(recent));
+
+      updateHighlight();
+      triggerUpdate();
+    }
+
+    // --- PDF Export Logic ---
+    async function exportToPDF() {
+      const title = docTitle.value || 'document';
+      const previewEl = document.getElementById('preview');
+
+      const exportContainer = previewEl.cloneNode(true);
+      exportContainer.classList.add('pdf-export-active');
+
+      document.body.appendChild(exportContainer);
+
+      const opt = {
+        margin:       [0.5, 0.5, 0.5, 0.5],
+        filename:     `${title.toLowerCase().replace(/\s+/g, '_')}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { 
+          scale: 2, 
+          useCORS: true, 
+          logging: false, 
+          backgroundColor: '#ffffff'
+        },
+        jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+      };
+
+      try {
+        saveStatus.textContent = 'Generating PDF...';
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
+        await html2pdf().set(opt).from(exportContainer).save();
+        saveStatus.textContent = 'PDF Exported!';
+        setTimeout(() => saveStatus.textContent = 'Saved locally', 2000);
+      } catch (err) {
+        console.error('PDF export failed:', err);
+        saveStatus.textContent = 'Export failed';
+      } finally {
+        if (document.body.contains(exportContainer)) {
+          document.body.removeChild(exportContainer);
+        }
+      }
+    }
+
+    // --- UI View Modes & Theme Toggles ---
+    function setViewMode(mode) {
+      const paneEditor = document.getElementById('pane-editor');
+      const panePreview = document.getElementById('pane-preview');
+      const btnSplit = document.getElementById('btn-mode-split');
+      const btnEdit = document.getElementById('btn-mode-edit');
+      const btnPreview = document.getElementById('btn-mode-preview');
+
+      [btnSplit, btnEdit, btnPreview].forEach(btn => {
+        btn.className = "flex-1 md:flex-initial justify-center px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200";
+      });
+
+      const activeClass = "flex-1 md:flex-initial justify-center px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-all bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm";
+
+      if (mode === 'split') {
+        paneEditor.style.display = 'flex';
+        paneEditor.style.width = '50%';
+        panePreview.style.display = 'block';
+        panePreview.style.width = '50%';
+        btnSplit.className = activeClass;
+      } else if (mode === 'edit') {
+        paneEditor.style.display = 'flex';
+        paneEditor.style.width = '100%';
+        panePreview.style.display = 'none';
+        btnEdit.className = activeClass;
+      } else if (mode === 'preview') {
+        paneEditor.style.display = 'none';
+        panePreview.style.display = 'block';
+        panePreview.style.width = '100%';
+        btnPreview.className = activeClass;
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      setTheme(!isDark);
+    }
+
+    function setTheme(dark) {
+      const sunIcon = document.getElementById('theme-icon-sun');
+      const moonIcon = document.getElementById('theme-icon-moon');
+      const hljsLight = document.getElementById('hljs-light');
+      const hljsDark = document.getElementById('hljs-dark');
+
+      if (dark) {
+        document.documentElement.classList.add('dark');
+        sunIcon.classList.remove('hidden');
+        moonIcon.classList.add('hidden');
+        hljsLight.disabled = true;
+        hljsDark.disabled = false;
+        localStorage.setItem(STORAGE_KEY_THEME, 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        sunIcon.classList.add('hidden');
+        moonIcon.classList.remove('hidden');
+        hljsLight.disabled = false;
+        hljsDark.disabled = true;
+        localStorage.setItem(STORAGE_KEY_THEME, 'light');
+      }
+
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: dark ? 'dark' : 'default'
+      });
+      updatePreview();
+    }
+
+    // --- PWA Service Worker & Manifest Registration ---
+    function registerServiceWorker() {
+      const manifest = {
+        name: "5ma Markdown",
+        short_name: "5ma Markdown",
+        start_url: "./",
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#4f46e5",
+        icons: [{
+          src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%234f46e5'/><text x='50' y='65' font-size='50' fill='white' font-family='sans-serif' font-weight='bold' text-anchor='middle'>5</text></svg>",
+          sizes: "512x512",
+          type: "image/svg+xml"
+        }]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      const manifestURL = URL.createObjectURL(manifestBlob);
+      
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = manifestURL;
+      document.head.appendChild(link);
+
+      if ('serviceWorker' in navigator && window.isSecureContext) {
+        const swCode = `
+          const CACHE_NAME = '5ma-markdown-v1';
+          self.addEventListener('install', (e) => {
+            e.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']))
+            );
+          });
+          self.addEventListener('fetch', (e) => {
+            e.respondWith(
+              caches.match(e.request).then((res) => res || fetch(e.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'text/javascript' });
+        const swURL = URL.createObjectURL(swBlob);
+
+        navigator.serviceWorker.register(swURL).catch(() => {});
+      }
+
+      let deferredPrompt;
+      const pwaBtn = document.getElementById('pwa-install-btn');
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (pwaBtn) {
+          pwaBtn.classList.remove('hidden');
+          pwaBtn.classList.add('flex');
+        }
+      });
+
+      if (pwaBtn) {
+        pwaBtn.addEventListener('click', () => {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(() => {
+              deferredPrompt = null;
+              pwaBtn.classList.add('hidden');
+            });
+          }
+        });
+      }
+    }
+  </script>
+</body>
+</html>
